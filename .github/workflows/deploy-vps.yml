@@ -34,16 +34,28 @@ jobs:
         run: npm run build
 
       - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "${{ secrets.VPS_PORT || 22 }}" -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          PORT="${VPS_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
       - name: Sync static export to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
         run: |
+          PORT="${VPS_PORT:-22}"
+          SSH_OPTS="-i ~/.ssh/id_deploy -p $PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          ssh $SSH_OPTS "${VPS_USER}@${VPS_HOST}" "mkdir -p /var/www/guna/Krishinterior/current"
           rsync -avz --delete \
-            -e "ssh -i ~/.ssh/id_deploy -p ${{ secrets.VPS_PORT || 22 }} -o StrictHostKeyChecking=yes" \
+            -e "ssh $SSH_OPTS" \
             ./out/ \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/guna/Krishinterior/current/"
+            "${VPS_USER}@${VPS_HOST}:/var/www/guna/Krishinterior/current/"
